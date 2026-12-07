@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Museum.Domain\Museum.Domain.csproj" />
+    <ProjectReference Include="..\Museum.Generator\Museum.Generator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
