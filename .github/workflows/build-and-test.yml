@@ -19,10 +19,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore Lab1CorpRaz.sln
+        run: dotnet restore Museum.sln
 
       - name: Build
-        run: dotnet build Lab1CorpRaz.sln --no-restore
+        run: dotnet build Museum.sln --no-restore
 
       - name: Unit tests
         run: dotnet test Museum.Tests/Museum.Tests.csproj --no-build

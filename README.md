@@ -216,7 +216,7 @@
 
 ```text
 Lab1_CorpRaz/
-├── Lab1CorpRaz.sln              # Файл решения .NET
+├── Museum.sln              # Файл решения .NET
 │
 ├── Museum.Domain/                 # [Domain Layer] Доменная модель
 │   ├── Data/
@@ -295,7 +295,7 @@ API хранит данные в MySQL 8.4 через Entity Framework Core 9 и
 
 ```powershell
 dotnet tool restore
-dotnet restore Lab1CorpRaz.sln
+dotnet restore Museum.sln
 dnx --yes aspire.cli@13.5.4 -- --nologo setup
 dotnet run --project Museum.AppHost
 ```
