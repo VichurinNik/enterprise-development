@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Museum.AppHost' Or '$(MSBuildProjectName)' == 'Museum.IntegrationTests'">
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Museum.AppHost'">
+    <PackageVersion Include="Aspire.Hosting.MySql" Version="13.5.4" />
+    <!-- Исправленная версия драйвера, которую использует AspNetCore.HealthChecks.MySql. -->
+    <PackageVersion Include="MySqlConnector" Version="2.6.1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Museum.IntegrationTests'">
+    <PackageVersion Include="xunit.v3" Version="3.1.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="13.5.4" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CentralPackageTransitivePinningEnabled)' == 'true'">
+    <!-- StreamJsonRpc входит в граф зависимостей AppHost и Aspire.Hosting.Testing. -->
+    <PackageVersion Include="MessagePack" Version="2.5.303" />
+  </ItemGroup>
+</Project>

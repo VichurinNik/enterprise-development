@@ -9,10 +9,7 @@
     <UserSecretsId>museum-apphost-lab3-vichurin</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.MySql" Version="13.5.4" />
-    <!-- Исправленные версии транзитивных зависимостей Aspire 13.5.4 (NU1902). -->
-    <PackageReference Include="MessagePack" Version="2.5.303" />
-    <PackageReference Include="MySqlConnector" Version="2.6.1" />
+    <PackageReference Include="Aspire.Hosting.MySql" />
     <ProjectReference Include="..\Museum.Api\Museum.Api.csproj" />
   </ItemGroup>
 </Project>
