@@ -28,6 +28,15 @@ public sealed class MuseumApiTests : IAsyncLifetime
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Museum_AppHost>(
             ["Testing:DisableDataVolume=true"], timeout.Token);
+
+        var api = builder.CreateResourceBuilder<ProjectResource>("api");
+        var museum = builder.CreateResourceBuilder<MySqlDatabaseResource>("museum");
+        builder.AddProject("api-second", api.Resource.GetProjectMetadata().ProjectPath, launchProfileName: "http")
+            .WithReference(museum)
+            .WaitFor(museum)
+            .WithHttpHealthCheck("/health")
+            .WithExplicitStart();
+
         app = await builder.BuildAsync(timeout.Token);
         await app.StartAsync(timeout.Token);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("api", timeout.Token);
