@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Museum.Contracts.Excursions;
 using Museum.Contracts.Visitors;
 using Museum.Shared.Enums;
@@ -20,7 +19,6 @@ public record TicketDto
     int Id,
     int ExcursionId,
     int VisitorId,
-    [property: JsonConverter(typeof(JsonStringEnumConverter<TicketType>))]
     TicketType TicketType,
     decimal Price,
     ExcursionsDto Excursion,

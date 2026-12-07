@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
@@ -17,6 +19,11 @@ namespace Museum.IntegrationTests;
 
 public sealed class MuseumApiTests : IAsyncLifetime
 {
+    private static readonly JsonSerializerOptions _responseJsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
+    };
+
     private DistributedApplication? app;
     private string databaseConnection = null!;
     private HttpClient client = null!;
@@ -79,6 +86,7 @@ public sealed class MuseumApiTests : IAsyncLifetime
         var exhibition = await Post<ExhibitionDto>("/api/exhibitions",
             new ExhibitionCreateUpdateDto("Новая выставка", ExhibitionTheme.Art, 2,
                 new DateTime(2026, 1, 1), new DateTime(2026, 12, 31)));
+        Assert.Equal(ExhibitionTheme.Art, exhibition.Theme);
         var excursion = await Post<ExcursionsDto>("/api/excursions",
             new ExcursionCreateUpdateDto(new DateTime(2026, 11, 15, 12, 0, 0),
                 TimeSpan.FromMinutes(90), [exhibition.Id, 1]));
@@ -103,10 +111,12 @@ public sealed class MuseumApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/tickets/{ticket.Id}",
             new TicketCreateUpdateDto(1, 1, TicketType.Discounted, 500m), cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
-        var updatedTicket = await client.GetFromJsonAsync<TicketDto>($"/api/tickets/{ticket.Id}", cancellationToken: TestContext.Current.CancellationToken);
+        var updatedTicket = await client.GetFromJsonAsync<TicketDto>($"/api/tickets/{ticket.Id}",
+            _responseJsonOptions, TestContext.Current.CancellationToken);
         Assert.Equal(1, updatedTicket!.ExcursionId);
         Assert.Equal(1, updatedTicket.VisitorId);
         Assert.Equal(500m, updatedTicket.Price);
+        Assert.Equal(TicketType.Discounted, updatedTicket.TicketType);
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/visitors/{visitor.Id}",
             new VisitorCreateUpdateDto("Изменённое имя", "+79007654321", new DateOnly(2001, 2, 3)), cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
@@ -115,9 +125,11 @@ public sealed class MuseumApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/exhibitions/{exhibition.Id}",
             new ExhibitionCreateUpdateDto("Изменённая выставка", ExhibitionTheme.History, 3,
-                new DateTime(2026, 1, 1), new DateTime(2026, 12, 31)), cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal("Изменённая выставка",
-            (await client.GetFromJsonAsync<ExhibitionDto>($"/api/exhibitions/{exhibition.Id}", cancellationToken: TestContext.Current.CancellationToken))!.Name);
+                new DateTime(2026, 1, 1), new DateTime(2026, 12, 31)), _responseJsonOptions, TestContext.Current.CancellationToken)).StatusCode);
+        var updatedExhibition = await client.GetFromJsonAsync<ExhibitionDto>($"/api/exhibitions/{exhibition.Id}",
+            _responseJsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("Изменённая выставка", updatedExhibition!.Name);
+        Assert.Equal(ExhibitionTheme.History, updatedExhibition.Theme);
 
         foreach (var route in new[] { $"tickets/{ticket.Id}", $"excursions/{excursion.Id}", $"exhibitions/{exhibition.Id}", $"visitors/{visitor.Id}" })
         {
@@ -129,12 +141,13 @@ public sealed class MuseumApiTests : IAsyncLifetime
     [Fact]
     public async Task InvalidRequests_DoNotChangeExistingData()
     {
-        var original = await client.GetFromJsonAsync<TicketDto>("/api/tickets/1", cancellationToken: TestContext.Current.CancellationToken);
+        var original = await client.GetFromJsonAsync<TicketDto>("/api/tickets/1", _responseJsonOptions,
+            TestContext.Current.CancellationToken);
         var response = await client.PutAsJsonAsync("/api/tickets/1",
             new TicketCreateUpdateDto(1, int.MaxValue, TicketType.Adult, 999m), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var unchangedTicket = await client.GetFromJsonAsync<TicketDto>("/api/tickets/1",
-            cancellationToken: TestContext.Current.CancellationToken);
+        var unchangedTicket = await client.GetFromJsonAsync<TicketDto>("/api/tickets/1", _responseJsonOptions,
+            TestContext.Current.CancellationToken);
         Assert.NotNull(original);
         Assert.NotNull(unchangedTicket);
         Assert.Equal(original.Visitor, unchangedTicket.Visitor);
@@ -156,7 +169,8 @@ public sealed class MuseumApiTests : IAsyncLifetime
     [Fact]
     public async Task Analytics_ReturnsExpectedResultsFromMySql()
     {
-        var top = await client.GetFromJsonAsync<List<TopExhibitionDto>>("/api/analytics/top-exhibitions", cancellationToken: TestContext.Current.CancellationToken);
+        var top = await client.GetFromJsonAsync<List<TopExhibitionDto>>("/api/analytics/top-exhibitions",
+            _responseJsonOptions, TestContext.Current.CancellationToken);
         Assert.Equal(new[] { 1, 10, 2, 3, 4 }, top!.Select(item => item.ExhibitionId));
         Assert.All(top!, item => Assert.Equal(5, item.VisitorCount));
 
@@ -221,7 +235,7 @@ public sealed class MuseumApiTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync(route, value, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.NotNull(response.Headers.Location);
-        return (await response.Content.ReadFromJsonAsync<T>(cancellationToken: TestContext.Current.CancellationToken))!;
+        return (await response.Content.ReadFromJsonAsync<T>(_responseJsonOptions, TestContext.Current.CancellationToken))!;
     }
 
 }

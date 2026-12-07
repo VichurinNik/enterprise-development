@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Museum.Domain.Repositories;
 using Museum.Application.Services;
@@ -9,11 +10,13 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
+var enumConverter = new JsonStringEnumConverter();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ApiExceptionFilter>();
     options.Filters.Add<DatabaseTransactionFilter>();
-});
+}).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(enumConverter));
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enumConverter));
 builder.Services.AddOpenApi();
 
 builder.AddMuseumDatabase();
