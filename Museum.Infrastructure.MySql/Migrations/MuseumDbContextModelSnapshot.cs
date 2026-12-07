@@ -716,6 +716,16 @@ namespace Museum.Infrastructure.MySql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Museum.Infrastructure.MySql.ImportedBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ImportedBatches");
+                });
+
             modelBuilder.Entity("Museum.Domain.Entities.ExcursionExhibition", b =>
                 {
                     b.HasOne("Museum.Domain.Entities.Excursion", "Excursion")

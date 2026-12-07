@@ -33,7 +33,8 @@ public sealed class MuseumApiTests(MuseumApiFixture fixture) : IClassFixture<Mus
     public async Task ApiStartupAppliesMigrationsAndSeedsData()
     {
         await using var database = _session.CreateDatabaseContext();
-        Assert.Equal(2, (await database.Database.GetAppliedMigrationsAsync(cancellationToken: TestContext.Current.CancellationToken)).Count());
+        Assert.Equal(database.Database.GetMigrations(),
+            await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
         Assert.Empty(await database.Database.GetPendingMigrationsAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(10, await database.Exhibitions.CountAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(10, await database.Excursions.CountAsync(cancellationToken: TestContext.Current.CancellationToken));

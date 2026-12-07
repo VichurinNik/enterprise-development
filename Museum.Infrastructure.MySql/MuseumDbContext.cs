@@ -34,10 +34,19 @@ public sealed class MuseumDbContext(DbContextOptions<MuseumDbContext> options) :
     /// </summary>
     public DbSet<ExcursionExhibition> ExcursionExhibitions => Set<ExcursionExhibition>();
 
+    /// <summary>Идентификаторы сохранённых пакетов импорта.</summary>
+    public DbSet<ImportedBatch> ImportedBatches => Set<ImportedBatch>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         MuseumSeedConfiguration.Apply(modelBuilder);
+
+        modelBuilder.Entity<ImportedBatch>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).ValueGeneratedNever();
+        });
 
         modelBuilder.Entity<Exhibition>(entity =>
         {
