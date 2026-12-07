@@ -10,7 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="Aspire.Pomelo.EntityFrameworkCore.MySql" Version="13.5.4" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
     <PackageReference Include="Scalar.AspNetCore" Version="2.18.0" />
   </ItemGroup>
 
@@ -19,6 +18,7 @@
     <ProjectReference Include="..\Museum.Contracts\Museum.Contracts.csproj" />
     <ProjectReference Include="..\Museum.Application\Museum.Application.csproj" />
     <ProjectReference Include="..\Museum.Infrastructure.MySql\Museum.Infrastructure.MySql.csproj" />
+    <ProjectReference Include="..\Museum.ServiceDefaults\Museum.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>

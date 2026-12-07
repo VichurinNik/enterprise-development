@@ -1,10 +1,9 @@
 using Museum.Infrastructure.MySql;
-using OpenTelemetry;
 
 namespace Museum.Api;
 
 /// <summary>
-/// Настраивает подключение к MySQL и отправку телеметрии через Aspire.
+/// Настраивает подключение к MySQL через Aspire.
 /// </summary>
 internal static class MuseumDatabaseConfiguration
 {
@@ -16,8 +15,5 @@ internal static class MuseumDatabaseConfiguration
             settings.DisableRetry = true;
             settings.ServerVersion = "8.4.0-mysql";
         });
-
-        if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
     }
 }
