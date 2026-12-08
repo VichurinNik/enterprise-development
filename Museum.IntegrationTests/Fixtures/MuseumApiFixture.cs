@@ -15,7 +15,7 @@ public sealed class MuseumApiFixture
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Museum_AppHost>(
-            ["Testing:DisableDataVolume=true"], timeout.Token);
+            ["Testing:DisableDataVolume=true", "Testing:DisableMessaging=true"], timeout.Token);
 
         var api = builder.CreateResourceBuilder<ProjectResource>("api");
         var museum = builder.CreateResourceBuilder<MySqlDatabaseResource>("museum");

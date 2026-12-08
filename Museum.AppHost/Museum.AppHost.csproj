@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.MySql" />
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" />
     <ProjectReference Include="..\Museum.Api\Museum.Api.csproj" />
+    <ProjectReference Include="..\Museum.Generator\Museum.Generator.csproj" />
   </ItemGroup>
 </Project>

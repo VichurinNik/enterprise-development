@@ -9,7 +9,7 @@ if (!builder.Configuration.GetValue<bool>("Testing:DisableDataVolume"))
 
 var museum = mysql.AddDatabase("museum");
 
-builder.AddProject<Projects.Museum_Api>("api", launchProfileName: "http")
+var api = builder.AddProject<Projects.Museum_Api>("api", launchProfileName: "http")
     .WithReference(museum)
     .WaitFor(museum)
     .WithHttpHealthCheck("/health")
@@ -18,5 +18,18 @@ builder.AddProject<Projects.Museum_Api>("api", launchProfileName: "http")
         url.DisplayText = "Scalar";
         url.Url = "/scalar/v1";
     });
+
+if (!builder.Configuration.GetValue<bool>("Testing:DisableMessaging"))
+{
+    var rabbitMq = builder.AddRabbitMQ("rabbitmq").WithManagementPlugin();
+    api.WithReference(rabbitMq).WaitFor(rabbitMq);
+    var generator = builder.AddProject<Projects.Museum_Generator>("generator")
+        .WithReference(rabbitMq)
+        .WaitFor(rabbitMq)
+        .WaitFor(api);
+
+    foreach (var option in builder.Configuration.GetSection("Generator").GetChildren())
+        generator.WithEnvironment($"Generator__{option.Key}", option.Value);
+}
 
 builder.Build().Run();

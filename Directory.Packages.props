@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Museum.AppHost'">
     <PackageVersion Include="Aspire.Hosting.MySql" Version="13.5.4" />
+    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="13.5.4" />
     <!-- Исправленная версия драйвера, которую использует AspNetCore.HealthChecks.MySql. -->
     <PackageVersion Include="MySqlConnector" Version="2.6.1" />
   </ItemGroup>
