@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Museum.Domain.Repositories;
 using Museum.Application.Services;
 using Museum.Api;
+using Museum.Api.Messaging;
 using Museum.Infrastructure.MySql;
 using Museum.Infrastructure.MySql.Repositories;
 using Scalar.AspNetCore;
@@ -28,6 +29,12 @@ builder.Services.AddScoped<ITicketService, TicketService>();
 builder.Services.AddScoped<IExcursionService, ExcursionService>();
 builder.Services.AddScoped<IExhibitionService, ExhibitionService>();
 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+
+if (builder.Configuration.GetConnectionString("rabbitmq") is not null)
+{
+    builder.Services.AddScoped<MuseumBatchImporter>();
+    builder.Services.AddHostedService<MuseumImportConsumer>();
+}
 
 var app = builder.Build();
 
