@@ -13,6 +13,7 @@
     <PackageVersion Include="xunit.v3" Version="3.1.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="13.5.4" />
+    <PackageVersion Include="RabbitMQ.Client" Version="7.2.1" />
   </ItemGroup>
   <ItemGroup Condition="'$(CentralPackageTransitivePinningEnabled)' == 'true'">
     <!-- StreamJsonRpc входит в граф зависимостей AppHost и Aspire.Hosting.Testing. -->

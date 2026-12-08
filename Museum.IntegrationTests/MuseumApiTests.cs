@@ -13,6 +13,7 @@ using Museum.Shared.Enums;
 
 namespace Museum.IntegrationTests;
 
+[Collection("Aspire")]
 public sealed class MuseumApiTests(MuseumApiFixture fixture) : IClassFixture<MuseumApiFixture>, IAsyncLifetime
 {
     private static readonly JsonSerializerOptions _responseJsonOptions = new(JsonSerializerDefaults.Web)
