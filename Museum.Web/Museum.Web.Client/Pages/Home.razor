@@ -1,0 +1,62 @@
+@page "/"
+@inject MuseumClient Api
+
+<PageTitle>Афиша · Городской музей</PageTitle>
+<section class="hero">
+    <h1>Афиша музея</h1>
+    <p>Выставки и экскурсии по музейным коллекциям</p>
+</section>
+<section>
+    <div class="section-head">
+        <h2>Выставки</h2>
+        <label>Тема
+            <select @bind="_theme">
+                <option value="">Все темы</option>
+                @foreach (var theme in _exhibitions.Select(item => item.Theme.ToString()).Distinct().Order())
+                {
+                    <option value="@theme">@theme</option>
+                }
+            </select>
+        </label>
+    </div>
+    @if (_error is not null)
+    {
+        <p role="alert">@_error</p>
+    }
+    else if (_loading)
+    {
+        <p role="status">Загружаем выставки…</p>
+    }
+    else if (_exhibitions.Length == 0)
+    {
+        <p>Выставок пока нет.</p>
+    }
+    else
+    {
+        <div class="cards">
+            @foreach (var exhibition in _exhibitions.Where(item => _theme == "" || item.Theme.ToString() == _theme))
+            {
+                <article class="card">
+                    <div class="card-meta"><span>@exhibition.Theme</span><span>Зал @exhibition.HallNumber</span></div>
+                    <h3><a href="@($"/exhibitions/{exhibition.Id}")">@exhibition.Name</a></h3>
+                    <p>@exhibition.StartDate.ToString("dd.MM.yyyy") — @exhibition.EndDate.ToString("dd.MM.yyyy")</p>
+                    <a class="detail-link" href="@($"/exhibitions/{exhibition.Id}")">Подробнее →</a>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private Museum.Contracts.Exhibitions.ExhibitionDto[] _exhibitions = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _theme = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _exhibitions = await Api.ListAsync<Museum.Contracts.Exhibitions.ExhibitionDto>("exhibitions"); }
+        catch (HttpRequestException) { _error = "Не удалось загрузить выставки. Обновите страницу."; }
+        finally { _loading = false; }
+    }
+}

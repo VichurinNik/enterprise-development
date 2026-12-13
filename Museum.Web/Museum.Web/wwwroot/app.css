@@ -1,0 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Ubuntu:wght@400;500;700&display=swap');
+
+:root { --teal:#072c2c; --paper:#edeade; --card:#fffcf4; --ink:#111827; --orange:#ff5f03; --line:#bcb9ab; --muted:#4b5755; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:Ubuntu,system-ui,sans-serif; font-size:16px; }
+a { color:var(--teal); text-underline-offset:.2em; }
+button,select,input { font:inherit; }
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #006f78; outline-offset:3px; }
+h1,h2,h3,.brand { font-family:Oswald,"Arial Narrow",sans-serif; color:var(--teal); margin:0 0 .45em; line-height:1.15; }
+h1 { font-size:clamp(2rem,4.5vw,3.8rem); }
+h2 { font-size:1.7rem; }
+h3 { font-size:1.35rem; }
+p { line-height:1.5; }
+.shell { width:min(1220px,calc(100% - 40px)); margin-inline:auto; }
+.site-header { background:var(--teal); color:white; }
+.masthead { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; padding-block:.8rem; }
+.brand { color:white; text-decoration:none; margin:0; font-size:1.55rem; }
+nav { display:flex; gap:1rem; }
+nav a { display:inline-flex; align-items:center; min-height:44px; color:inherit; text-decoration:none; border-bottom:3px solid transparent; }
+nav a.active { border-bottom-color:var(--orange); font-weight:700; }
+nav a:focus-visible { outline-color:var(--orange); }
+main.shell { min-height:75vh; padding-block:2rem; }
+.hero { background:linear-gradient(90deg,rgba(7,44,44,.96),rgba(7,44,44,.35)),url('/museum.png') center 53% / cover,var(--teal); color:white; padding:clamp(2rem,7vw,5rem); margin-bottom:2rem; border-bottom:5px solid var(--orange); }
+.hero h1 { color:white; }
+.hero p { margin:0; font-size:1.2rem; }
+.section-head,.card-meta,.actions,.event { display:flex; justify-content:space-between; gap:1rem; align-items:center; flex-wrap:wrap; }
+.section-head { margin-bottom:1rem; }
+.section-head label,.form label { display:grid; gap:.3rem; font-weight:500; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:1rem; }
+.card,.panel { background:var(--card); border:1px solid var(--line); padding:1.25rem; }
+.card-meta { color:var(--muted); font-size:.9rem; margin-bottom:1rem; }
+.detail-link,.back { display:inline-flex; min-height:44px; align-items:center; }
+.detail { display:grid; grid-template-columns:1fr 1.1fr; gap:1.5rem; margin-top:1rem; }
+.eyebrow { color:var(--muted); }
+.event { padding-block:1rem; border-top:1px solid var(--line); }
+.button,button { display:inline-flex; align-items:center; min-height:44px; background:var(--card); border:1px solid var(--teal); padding:.55rem .85rem; color:var(--ink); text-decoration:none; cursor:pointer; font-weight:500; }
+.button { background:var(--orange); border-color:var(--orange); }
+button:hover,.button:hover { box-shadow:inset 0 0 0 2px var(--teal); }
+button:disabled { opacity:.55; cursor:default; }
+.office { display:grid; grid-template-columns:200px minmax(0,1fr); align-items:start; gap:1.5rem; }
+.sidebar { background:var(--teal); color:white; padding:1rem; }
+.sidebar nav { display:flex; flex-direction:column; gap:.25rem; }
+.form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-bottom:1.5rem; }
+.form h2,.form .actions,.form p { grid-column:1/-1; }
+.actions { justify-content:flex-start; }
+input,select { width:100%; min-height:44px; background:white; border:1px solid var(--line); color:var(--ink); padding:.4rem .55rem; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; background:var(--card); }
+th,td { text-align:left; padding:.75rem; border:1px solid var(--line); }
+th { background:var(--teal); color:white; }
+.table-link { display:block; }
+.notice,.error { padding:.75rem; background:var(--card); border-left:4px solid #167343; }
+.error { border-color:#b92127; }
+.footer { border-top:1px solid var(--line); color:var(--muted); padding-block:1rem; }
+@media(max-width:720px) { .office,.detail,.form { grid-template-columns:1fr; } .sidebar nav { flex-direction:row; flex-wrap:wrap; gap:.8rem; } .masthead { align-items:flex-start; } main.shell { padding-block:1rem; } }

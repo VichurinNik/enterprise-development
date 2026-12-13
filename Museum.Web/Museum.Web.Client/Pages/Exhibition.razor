@@ -1,0 +1,63 @@
+@page "/exhibitions/{Id:int}"
+@using Museum.Contracts.Exhibitions
+@using Museum.Contracts.Excursions
+@inject MuseumClient Api
+
+<PageTitle>@(_exhibition?.Name ?? "Выставка") · Городской музей</PageTitle>
+<a class="back" href="/">← К афише</a>
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+else if (_exhibition is null)
+{
+    <p role="status">Загружаем выставку…</p>
+}
+else
+{
+    <div class="detail">
+        <section>
+            <p class="eyebrow">Зал @_exhibition.HallNumber · @_exhibition.Theme</p>
+            <h1>@_exhibition.Name</h1>
+            <p>@_exhibition.StartDate.ToString("dd.MM.yyyy") — @_exhibition.EndDate.ToString("dd.MM.yyyy")</p>
+        </section>
+        <section class="panel">
+            <h2>Связанные экскурсии</h2>
+            @if (_excursions.Length == 0)
+            {
+                <p>Для этой выставки пока нет экскурсий.</p>
+            }
+            @foreach (var item in _excursions)
+            {
+                <div class="event">
+                    <div><strong>@item.Date.ToString("dd.MM.yyyy HH:mm")</strong><br />@item.Duration.TotalMinutes мин.</div>
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private ExhibitionDto? _exhibition;
+    private ExcursionsDto[] _excursions = [];
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _error = null;
+        _exhibition = null;
+        try
+        {
+            _exhibition = await Api.GetAsync<ExhibitionDto>("exhibitions", Id);
+            var excursions = await Api.ListAsync<ExcursionsDto>("excursions");
+            _excursions = excursions.Where(item => item.ExhibitionIds.Contains(Id)).OrderBy(item => item.Date).ToArray();
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode == System.Net.HttpStatusCode.NotFound
+                ? "Выставка не найдена."
+                : "Не удалось загрузить выставку. Обновите страницу.";
+        }
+    }
+}
