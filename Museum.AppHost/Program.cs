@@ -32,4 +32,8 @@ if (!builder.Configuration.GetValue<bool>("Testing:DisableMessaging"))
         generator.WithEnvironment($"Generator__{option.Key}", option.Value);
 }
 
+builder.AddProject<Projects.Museum_Web>("web", launchProfileName: "http")
+    .WithReference(api)
+    .WaitFor(api);
+
 builder.Build().Run();
