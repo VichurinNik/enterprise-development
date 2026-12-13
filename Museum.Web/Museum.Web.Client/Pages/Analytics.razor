@@ -1,0 +1,167 @@
+@page "/office/analytics"
+@using System.Globalization
+@using Museum.Contracts.Analytics
+@using Museum.Contracts.Excursions
+@using Museum.Contracts.Visitors
+@inject MuseumClient Api
+@inject AccountClient Accounts
+
+<PageTitle>Аналитика · Городской музей</PageTitle>
+<div class="office">
+    <OfficeNav />
+    <section class="workspace">
+        <h1>Аналитика</h1>
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+        @if (_loading)
+        {
+            <p role="status">Загружаем отчёты…</p>
+        }
+        else if (!_staff)
+        {
+            <p>Раздел доступен сотрудникам музея. <a href="/login">Войти</a></p>
+        }
+        else
+        {
+            <form class="panel form" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+                <label>Начало периода <input type="date" required @bind="_start" /></label>
+                <label>Конец периода <input type="date" required @bind="_end" /></label>
+                <label>Номер зала <input type="number" min="1" required @bind="_hall" /></label>
+                <label>Экскурсия для списка посетителей
+                    <select @bind="_excursion">
+                        <option value="">Не выбрана</option>
+                        @foreach (var item in _excursions)
+                        {
+                            <option value="@item.Id">№ @item.Id · @item.Date.ToString("dd.MM.yyyy HH:mm")</option>
+                        }
+                    </select>
+                </label>
+                <div class="actions"><button class="button" disabled="@_busy">Обновить отчёты</button></div>
+            </form>
+            @if (_busy) { <p role="status">Обновляем отчёты…</p> }
+            <div class="reports">
+                <section class="panel">
+                    <h2>Популярные выставки</h2>
+                    @if (_top.Length == 0) { <p>Нет данных.</p> }
+                    <ol>
+                        @foreach (var item in _top)
+                        {
+                            <li><a href="@($"/exhibitions/{item.ExhibitionId}")">@item.Name</a> · @item.VisitorCount посет.</li>
+                        }
+                    </ol>
+                </section>
+                <section class="panel">
+                    <h2>Посещаемость по темам</h2>
+                    @if (_themes.Length == 0) { <p>За период нет данных.</p> }
+                    else
+                    {
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>Тема</th><th>Выставки</th><th>Экскурсии</th><th>Посетители</th><th>Выручка</th></tr></thead>
+                                <tbody>
+                                    @foreach (var item in _themes)
+                                    {
+                                        <tr><td>@item.Theme</td><td>@item.ExhibitionCount</td><td>@item.ExcursionCount</td><td>@item.TotalVisitors</td><td>@item.TotalRevenue.ToString("0.00")</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </section>
+                <section class="panel">
+                    <h2>Экскурсии по залу</h2>
+                    @if (_byHall.Length == 0) { <p>За период нет экскурсий в этом зале.</p> }
+                    <ul>
+                        @foreach (var item in _byHall)
+                        {
+                            <li>№ @item.Id · @item.Date.ToString("dd.MM.yyyy HH:mm") · @item.Duration.TotalMinutes мин.</li>
+                        }
+                    </ul>
+                </section>
+                <section class="panel">
+                    <h2>Экскурсии с минимумом участников</h2>
+                    @if (_minimum.Length == 0) { <p>Нет данных.</p> }
+                    <ul>
+                        @foreach (var item in _minimum)
+                        {
+                            <li>№ @item.ExcursionId · @item.ParticipantCount участ.</li>
+                        }
+                    </ul>
+                </section>
+                <section class="panel">
+                    <h2>Посетители экскурсии</h2>
+                    @if (_visitors.Length == 0) { <p>Выберите экскурсию с участниками и обновите отчёты.</p> }
+                    <ul>
+                        @foreach (var item in _visitors)
+                        {
+                            <li>@item.FullName</li>
+                        }
+                    </ul>
+                </section>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private DateTime _start = new(DateTime.Today.Year, 1, 1);
+    private DateTime _end = DateTime.Today;
+    private int _hall = 1;
+    private int? _excursion;
+    private bool _staff;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private TopExhibitionDto[] _top = [];
+    private ThemeAttendanceSummaryDto[] _themes = [];
+    private ExcursionsDto[] _excursions = [];
+    private ExcursionsDto[] _byHall = [];
+    private ExcursionParticipantsDto[] _minimum = [];
+    private VisitorDto[] _visitors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _staff = (await Accounts.GetAsync())?.IsStaff == true;
+            if (_staff)
+            {
+                _excursions = await Api.ListAsync<ExcursionsDto>("excursions");
+                await LoadAsync();
+            }
+        }
+        catch (HttpRequestException) { _error = "Не удалось загрузить аналитику."; }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_busy) return;
+        _error = null;
+        if (_start > _end || _hall < 1)
+        {
+            _error = "Проверьте даты и номер зала.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var period = $"start={_start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&end={_end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}T23:59:59";
+            var top = Api.ListAsync<TopExhibitionDto>("analytics/top-exhibitions");
+            var themes = Api.ListAsync<ThemeAttendanceSummaryDto>($"analytics/theme-summary?{period}");
+            var hall = Api.ListAsync<ExcursionsDto>($"analytics/hall-excursions?hallNumber={_hall}&{period}");
+            var minimum = Api.ListAsync<ExcursionParticipantsDto>("analytics/minimum-participants");
+            var visitors = _excursion is int id
+                ? Api.ListAsync<VisitorDto>($"analytics/excursions/{id}/visitors")
+                : Task.FromResult(Array.Empty<VisitorDto>());
+            await Task.WhenAll(top, themes, hall, minimum, visitors);
+            _top = await top;
+            _themes = await themes;
+            _byHall = await hall;
+            _minimum = await minimum;
+            _visitors = await visitors;
+        }
+        catch (HttpRequestException) { _error = "Не удалось обновить отчёты. Проверьте период и зал."; }
+        finally { _busy = false; }
+    }
+}

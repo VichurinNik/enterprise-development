@@ -428,3 +428,41 @@ dotnet run --project Museum.AppHost -- --Generator:BatchCount=1 --Generator:Excu
 `MuseumImportTests` запускает отдельные RabbitMQ и MySQL через Aspire,
 проверяет запись билетов с их связями, повторную доставку и отклонение
 пакета с неверной ссылкой.
+
+## Лабораторная №5. Клиент музея
+
+Запустите Docker Desktop, затем из корня решения выполните:
+
+```powershell
+dotnet run --project Museum.AppHost
+```
+
+В панели Aspire откройте ссылку ресурса `web`. На афише выберите выставку
+и связанную экскурсию. В форме билета выберите посетителя, укажите цену и нажмите
+«Сохранить билет». Сохранённая запись появится в списке билетов.
+
+Рабочий кабинет содержит расписание, список посетителей и список билетов.
+Посетителей и билеты можно добавлять и редактировать. Клиент Blazor WebAssembly
+передаёт запросы в существующий API через веб-хост, адрес API задаёт Aspire.
+
+### Учётная запись сотрудника
+
+Перед первым входом задайте почту сотрудника и пароль (не менее десяти символов)
+в секретах проекта API. PowerShell 7 позволяет ввести пароль скрытым вводом.
+
+```powershell
+dotnet user-secrets set "MuseumAccess:StaffEmail" "staff@museum.example" --project Museum.Api
+$museumStaffPassword = Read-Host "Пароль сотрудника" -MaskInput
+dotnet user-secrets set "MuseumAccess:StaffPassword" $museumStaffPassword --project Museum.Api
+```
+
+Перезапустите Aspire, откройте ресурс `web` и войдите с указанной почтой.
+Самостоятельная регистрация создаёт обычную учётную запись. Афиша и карточки
+выставок открыты без входа. Для оформления билетов, управления записями и
+просмотра аналитики нужна учётная запись сотрудника.
+
+Для ручного запуска с временным томом и включённой проверкой прав используйте:
+
+```powershell
+dotnet run --project Museum.AppHost -- --Testing:DisableDataVolume=true --MuseumAccess:Required=true
+```
