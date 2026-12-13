@@ -10,6 +10,9 @@ if (!builder.Configuration.GetValue<bool>("Testing:DisableDataVolume"))
 var museum = mysql.AddDatabase("museum");
 
 var api = builder.AddProject<Projects.Museum_Api>("api", launchProfileName: "http")
+    .WithEnvironment("MuseumAccess__Required",
+        builder.Configuration.GetValue("MuseumAccess:Required",
+            !builder.Configuration.GetValue<bool>("Testing:DisableDataVolume")).ToString())
     .WithReference(museum)
     .WaitFor(museum)
     .WithHttpHealthCheck("/health")

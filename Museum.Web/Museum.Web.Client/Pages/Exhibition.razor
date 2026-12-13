@@ -31,6 +31,7 @@ else
             {
                 <div class="event">
                     <div><strong>@item.Date.ToString("dd.MM.yyyy HH:mm")</strong><br />@item.Duration.TotalMinutes мин.</div>
+                    <a class="button" href="@($"/office/tickets?excursion={item.Id}")">Оформить билет</a>
                 </div>
             }
         </section>

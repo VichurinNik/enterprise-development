@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Museum.Domain.Repositories;
 using Museum.Application.Services;
@@ -10,6 +12,17 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.Cookie.Name = "museum-session";
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(4);
+});
+builder.Services.AddScoped<IPasswordHasher<MuseumAccount>, PasswordHasher<MuseumAccount>>();
 
 var enumConverter = new JsonStringEnumConverter();
 builder.Services.AddControllers(options =>
@@ -54,6 +67,32 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseAuthentication();
+var requireStaff = builder.Configuration.GetValue("MuseumAccess:Required", true);
+app.Use(async (http, next) =>
+{
+    var path = http.Request.Path;
+    if (path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+    {
+        var account = path.StartsWithSegments("/api/account", StringComparison.OrdinalIgnoreCase);
+        var read = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
+        var publicCatalog = path.StartsWithSegments("/api/exhibitions", StringComparison.OrdinalIgnoreCase) ||
+                            path.StartsWithSegments("/api/excursions", StringComparison.OrdinalIgnoreCase);
+        if (!read && (account || requireStaff) && http.Request.Headers["X-Museum-Client"] != "1")
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (requireStaff && !account && !(read && publicCatalog) && !http.User.IsInRole(AccountEndpoints.StaffRole))
+        {
+            http.Response.StatusCode = http.User.Identity?.IsAuthenticated == true
+                ? StatusCodes.Status403Forbidden : StatusCodes.Status401Unauthorized;
+            return;
+        }
+    }
+    await next(http);
+});
+app.MapAccounts();
 app.MapHealthChecks("/health");
 app.MapControllers();
 

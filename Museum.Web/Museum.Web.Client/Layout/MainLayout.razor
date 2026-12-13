@@ -1,12 +1,51 @@
 @inherits LayoutComponentBase
+@inject AccountClient Accounts
+@inject NavigationManager Navigation
 
 <header class="site-header">
     <div class="shell masthead">
         <a class="brand" href="/">Городской музей</a>
         <nav aria-label="Основная навигация">
             <NavLink href="/" Match="NavLinkMatch.All">Афиша</NavLink>
+            @if (_account?.IsStaff == true)
+            {
+                <NavLink href="/office">Рабочий кабинет</NavLink>
+            }
+            @if (_account?.Email is { } email)
+            {
+                <span class="account-name">@email</span>
+                <button type="button" @onclick="SignOutAsync">Выйти</button>
+            }
+            else
+            {
+                <NavLink href="/login">Войти</NavLink>
+            }
         </nav>
     </div>
 </header>
-<main class="shell">@Body</main>
+<main class="shell">
+    @if (_error is not null) { <p role="alert" class="error">@_error</p> }
+    @Body
+</main>
 <footer class="shell footer">Городской музей</footer>
+
+@code {
+    private AccountClient.Status? _account;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _account = await Accounts.GetAsync(); }
+        catch (HttpRequestException) { _error = "Не удалось проверить статус входа."; }
+    }
+
+    private async Task SignOutAsync()
+    {
+        try
+        {
+            await Accounts.SignOutAsync();
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        catch (HttpRequestException) { _error = "Не удалось выйти. Попробуйте ещё раз."; }
+    }
+}

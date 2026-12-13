@@ -53,3 +53,11 @@ th { background:var(--teal); color:white; }
 .error { border-color:#b92127; }
 .footer { border-top:1px solid var(--line); color:var(--muted); padding-block:1rem; }
 @media(max-width:720px) { .office,.detail,.form { grid-template-columns:1fr; } .sidebar nav { flex-direction:row; flex-wrap:wrap; gap:.8rem; } .masthead { align-items:flex-start; } main.shell { padding-block:1rem; } }
+.account-panel { max-width:44rem; margin-inline:auto; }
+.account-panel .form { padding-top:1rem; }
+.masthead nav { flex-wrap:wrap; align-items:center; }
+.account-name { max-width:18rem; overflow-wrap:anywhere; }
+.form .exhibition-picker { grid-column:1/-1; display:grid; gap:.3rem; padding:.75rem; border:1px solid var(--line); }
+.form .checkbox-label { display:flex; align-items:center; gap:.6rem; min-height:44px; }
+.checkbox-label input { min-height:0; width:1.15rem; height:1.15rem; accent-color:var(--teal); }
+.reports { display:grid; gap:1rem; }

@@ -726,6 +726,22 @@ namespace Museum.Infrastructure.MySql.Migrations
                     b.ToTable("ImportedBatches");
                 });
 
+            modelBuilder.Entity("Museum.Infrastructure.MySql.MuseumAccount", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.HasKey("Email");
+
+                    b.ToTable("Accounts");
+                });
+
             modelBuilder.Entity("Museum.Domain.Entities.ExcursionExhibition", b =>
                 {
                     b.HasOne("Museum.Domain.Entities.Excursion", "Excursion")

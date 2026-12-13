@@ -37,10 +37,19 @@ public sealed class MuseumDbContext(DbContextOptions<MuseumDbContext> options) :
     /// <summary>Идентификаторы сохранённых пакетов импорта.</summary>
     public DbSet<ImportedBatch> ImportedBatches => Set<ImportedBatch>();
 
+    /// <summary>Учётные записи посетителей сайта.</summary>
+    public DbSet<MuseumAccount> Accounts => Set<MuseumAccount>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         MuseumSeedConfiguration.Apply(modelBuilder);
+        modelBuilder.Entity<MuseumAccount>(account =>
+        {
+            account.HasKey(item => item.Email);
+            account.Property(item => item.Email).HasMaxLength(254);
+            account.Property(item => item.PasswordHash).HasMaxLength(512);
+        });
 
         modelBuilder.Entity<ImportedBatch>(entity =>
         {

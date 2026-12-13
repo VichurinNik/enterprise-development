@@ -1,0 +1,56 @@
+@page "/login"
+@page "/register"
+@inject AccountClient Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsRegistration ? "Регистрация" : "Вход") · Городской музей</PageTitle>
+<section class="panel account-panel">
+    <h1>@(IsRegistration ? "Регистрация" : "Вход")</h1>
+    @if (_status is not null) { <p role="status">@_status</p> }
+    @if (_error is not null) { <p role="alert" class="error">@_error</p> }
+    <form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        <label>Электронная почта <input type="email" required autocomplete="email" @bind="_email" /></label>
+        <label>Пароль <input type="password" required minlength="10" maxlength="128"
+                             autocomplete="@(IsRegistration ? "new-password" : "current-password")" @bind="_password" /></label>
+        <div class="actions">
+            <button class="button" disabled="@_busy">@(IsRegistration ? "Зарегистрироваться" : "Войти")</button>
+            <a href="@(IsRegistration ? "/login" : "/register")">@(IsRegistration ? "Войти" : "Создать учётную запись")</a>
+        </div>
+    </form>
+</section>
+@code {
+    private bool IsRegistration => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0] == "register";
+    private string _email = "";
+    private string _password = "";
+    private string? _error;
+    private string? _status;
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = _status = null;
+        try
+        {
+            var status = await Accounts.SubmitAsync(IsRegistration ? "register" : "login", _email, _password);
+            if ((int)status is >= 200 and < 300)
+            {
+                if (IsRegistration)
+                {
+                    _password = "";
+                    _status = "Учётная запись создана. Теперь можно войти.";
+                }
+                else
+                {
+                    var current = await Accounts.GetAsync();
+                    Navigation.NavigateTo(current?.IsStaff == true ? "/office" : "/", forceLoad: true);
+                }
+            }
+            else
+                _error = IsRegistration ? "Не удалось зарегистрироваться. Проверьте данные." : "Неверная почта или пароль.";
+        }
+        catch (HttpRequestException) { _error = "Сервер недоступен. Попробуйте ещё раз."; }
+        finally { _busy = false; }
+    }
+}

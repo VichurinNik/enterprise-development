@@ -1,0 +1,313 @@
+@page "/office"
+@page "/office/{Section}"
+@using Museum.Contracts.Exhibitions
+@using Museum.Contracts.Excursions
+@using Museum.Contracts.Tickets
+@using Museum.Contracts.Visitors
+@using Museum.Shared.Enums
+@inject MuseumClient Api
+@inject AccountClient Accounts
+
+<PageTitle>Рабочий кабинет · Городской музей</PageTitle>
+<div class="office">
+    <OfficeNav />
+    <section class="workspace">
+        @if (_notice is not null)
+        {
+            <p class="notice" role="status">@_notice</p>
+        }
+        @if (_error is not null)
+        {
+            <p class="error" role="alert">@_error</p>
+        }
+        @if (_loading)
+        {
+            <p role="status">Загружаем данные…</p>
+        }
+        else if (!_staff)
+        {
+            <h1>Рабочий кабинет</h1>
+            <p>Раздел доступен сотрудникам музея. <a href="/login">Войти</a></p>
+        }
+        else if (Section == "visitors")
+        {
+            <h1>Посетители</h1>
+            <form class="panel form" @onsubmit="SaveVisitorAsync" @onsubmit:preventDefault>
+                <h2>@(_visitorId.HasValue ? "Редактировать посетителя" : "Добавить посетителя")</h2>
+                <label>ФИО <input required maxlength="200" @bind="_fullName" /></label>
+                <label>Телефон <input type="tel" required maxlength="32" @bind="_phone" /></label>
+                <label>Дата рождения <input type="date" required @bind="_birthDate" /></label>
+                <div class="actions">
+                    <button class="button" disabled="@_saving">Сохранить</button>
+                    @if (_visitorId.HasValue)
+                    {
+                        <button type="button" @onclick="ResetVisitor">Отмена</button>
+                    }
+                </div>
+            </form>
+            @if (_visitors.Length == 0) { <p>Посетителей пока нет.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>ФИО</th><th>Телефон</th><th>Дата рождения</th><th>Действие</th></tr></thead>
+                        <tbody>
+                            @foreach (var visitor in _visitors)
+                            {
+                                <tr><td>@visitor.FullName</td><td>@visitor.Phone</td><td>@visitor.BirthDate.ToString("dd.MM.yyyy")</td><td><button type="button" @onclick="() => EditVisitor(visitor)">Изменить</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+        else if (Section == "tickets")
+        {
+            <h1>Билеты</h1>
+            <form class="panel form" @onsubmit="SaveTicketAsync" @onsubmit:preventDefault>
+                <h2>@(_ticketId.HasValue ? "Редактировать билет" : "Оформить билет")</h2>
+                <label>Экскурсия
+                    <select required @bind="_excursionId">
+                        <option value="">Выберите экскурсию</option>
+                        @foreach (var excursion in _excursions)
+                        {
+                            <option value="@excursion.Id">@excursion.Date.ToString("dd.MM.yyyy HH:mm") · @ExcursionTitle(excursion)</option>
+                        }
+                    </select>
+                </label>
+                <label>Посетитель
+                    <select required @bind="_ticketVisitorId">
+                        <option value="">Выберите посетителя</option>
+                        @foreach (var visitor in _visitors)
+                        {
+                            <option value="@visitor.Id">@visitor.FullName</option>
+                        }
+                    </select>
+                </label>
+                <label>Тип билета
+                    <select @bind="_ticketType">
+                        @foreach (var type in Enum.GetValues<TicketType>())
+                        {
+                            <option value="@type">@TicketTypeLabel(type)</option>
+                        }
+                    </select>
+                </label>
+                <label>Цена <input type="number" min="0" step="0.01" required @bind="_price" /></label>
+                <div class="actions">
+                    <button class="button" disabled="@(_saving || _visitors.Length == 0 || _excursions.Length == 0)">Сохранить билет</button>
+                    @if (_ticketId.HasValue)
+                    {
+                        <button type="button" @onclick="ResetTicket">Отмена</button>
+                    }
+                </div>
+                @if (_visitors.Length == 0)
+                {
+                    <p><a href="/office/visitors">Добавьте посетителя</a>, чтобы оформить билет.</p>
+                }
+            </form>
+            @if (_tickets.Length == 0) { <p>Билетов пока нет.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>№</th><th>Посетитель</th><th>Экскурсия</th><th>Тип</th><th>Цена</th><th>Действие</th></tr></thead>
+                        <tbody>
+                            @foreach (var ticket in _tickets.OrderByDescending(item => item.Id))
+                            {
+                                <tr><td>@ticket.Id</td><td>@ticket.Visitor.FullName</td><td>@ticket.Excursion.Date.ToString("dd.MM.yyyy HH:mm")</td><td>@TicketTypeLabel(ticket.TicketType)</td><td>@ticket.Price.ToString("0.00")</td><td><button type="button" @onclick="() => EditTicket(ticket)">Изменить</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="section-head">
+                <h1>Расписание</h1>
+                <label>Дата <input type="date" @bind="_scheduleDate" /></label>
+            </div>
+            var schedule = _excursions.Where(item => !_scheduleDate.HasValue || item.Date.Date == _scheduleDate.Value.Date);
+            @if (!schedule.Any()) { <p>На эту дату экскурсий нет.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Дата и время</th><th>Выставки</th><th>Длительность</th><th>Действие</th></tr></thead>
+                        <tbody>
+                            @foreach (var excursion in schedule)
+                            {
+                                <tr><td>@excursion.Date.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td>
+                                        @foreach (var exhibition in _exhibitions.Where(item => excursion.ExhibitionIds.Contains(item.Id)))
+                                        {
+                                            <a class="table-link" href="@($"/exhibitions/{exhibition.Id}")">@exhibition.Name</a>
+                                        }
+                                    </td>
+                                    <td>@excursion.Duration.TotalMinutes мин.</td>
+                                    <td><a href="@($"/office/tickets?excursion={excursion.Id}")">Оформить билет</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter] public string? Section { get; set; }
+    [SupplyParameterFromQuery(Name = "excursion")] public int? Excursion { get; set; }
+
+    private ExhibitionDto[] _exhibitions = [];
+    private ExcursionsDto[] _excursions = [];
+    private VisitorDto[] _visitors = [];
+    private TicketDto[] _tickets = [];
+    private bool _loading = true;
+    private bool _staff;
+    private bool _saving;
+    private string? _error;
+    private string? _notice;
+    private DateTime? _scheduleDate;
+    private int? _visitorId;
+    private string _fullName = "";
+    private string _phone = "";
+    private DateOnly? _birthDate;
+    private int? _ticketId;
+    private int? _excursionId;
+    private int? _ticketVisitorId;
+    private TicketType _ticketType;
+    private decimal _price;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = _notice = null;
+        ResetVisitor();
+        ResetTicket();
+        try
+        {
+            _staff = (await Accounts.GetAsync())?.IsStaff == true;
+            if (!_staff)
+                return;
+            switch (Section)
+            {
+                case "visitors":
+                    _visitors = await Api.ListAsync<VisitorDto>("visitors");
+                    break;
+                case "tickets":
+                    await Task.WhenAll(LoadScheduleAsync(), LoadTicketsAsync());
+                    break;
+                default:
+                    await LoadScheduleAsync();
+                    break;
+            }
+        }
+        catch (HttpRequestException) { _error = "Не удалось загрузить данные. Обновите страницу."; }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadScheduleAsync()
+    {
+        var exhibitions = Api.ListAsync<ExhibitionDto>("exhibitions");
+        var excursions = Api.ListAsync<ExcursionsDto>("excursions");
+        _exhibitions = await exhibitions;
+        _excursions = (await excursions).OrderBy(item => item.Date).ToArray();
+    }
+
+    private async Task LoadTicketsAsync()
+    {
+        var visitors = Api.ListAsync<VisitorDto>("visitors");
+        var tickets = Api.ListAsync<TicketDto>("tickets");
+        _visitors = await visitors;
+        _tickets = await tickets;
+    }
+
+    private string ExcursionTitle(ExcursionsDto item) =>
+        string.Join(", ", _exhibitions.Where(exhibition => item.ExhibitionIds.Contains(exhibition.Id)).Select(exhibition => exhibition.Name));
+
+    private static string TicketTypeLabel(TicketType type) => type == TicketType.Adult ? "Взрослый" : "Льготный";
+
+    private void EditVisitor(VisitorDto visitor)
+    {
+        _visitorId = visitor.Id;
+        _fullName = visitor.FullName;
+        _phone = visitor.Phone;
+        _birthDate = visitor.BirthDate;
+    }
+
+    private void ResetVisitor()
+    {
+        _visitorId = null;
+        _fullName = _phone = "";
+        _birthDate = null;
+    }
+
+    private void EditTicket(TicketDto ticket)
+    {
+        _ticketId = ticket.Id;
+        _excursionId = ticket.ExcursionId;
+        _ticketVisitorId = ticket.VisitorId;
+        _ticketType = ticket.TicketType;
+        _price = ticket.Price;
+    }
+
+    private void ResetTicket()
+    {
+        _ticketId = _ticketVisitorId = null;
+        _excursionId = Excursion;
+        _ticketType = TicketType.Adult;
+        _price = 0;
+    }
+
+    private async Task SaveVisitorAsync()
+    {
+        if (_birthDate is not DateOnly birthDate || string.IsNullOrWhiteSpace(_fullName) || string.IsNullOrWhiteSpace(_phone))
+        {
+            _error = "Укажите имя, телефон и дату рождения.";
+            return;
+        }
+
+        await SaveAsync("visitors", _visitorId, new VisitorCreateUpdateDto(_fullName.Trim(), _phone.Trim(), birthDate), async () =>
+        {
+            ResetVisitor();
+            _visitors = await Api.ListAsync<VisitorDto>("visitors");
+        });
+    }
+
+    private async Task SaveTicketAsync()
+    {
+        if (_excursionId is not int excursion || _ticketVisitorId is not int visitor || _price < 0)
+        {
+            _error = "Выберите экскурсию, посетителя и укажите цену.";
+            return;
+        }
+
+        await SaveAsync("tickets", _ticketId, new TicketCreateUpdateDto(excursion, visitor, _ticketType, _price), async () =>
+        {
+            ResetTicket();
+            _tickets = await Api.ListAsync<TicketDto>("tickets");
+        });
+    }
+
+    private async Task SaveAsync<T>(string resource, int? id, T dto, Func<Task> refresh)
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = _notice = null;
+        try
+        {
+            await Api.SaveAsync(resource, id, dto);
+            _notice = "Запись сохранена.";
+            await refresh();
+        }
+        catch (HttpRequestException)
+        {
+            _error = _notice is null ? "Не удалось сохранить запись." : "Обновите страницу, чтобы увидеть запись в списке.";
+        }
+        finally { _saving = false; }
+    }
+}

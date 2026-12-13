@@ -1,0 +1,236 @@
+@page "/office/catalog/{Kind}"
+@using Museum.Contracts.Exhibitions
+@using Museum.Contracts.Excursions
+@using Museum.Shared.Enums
+@inject MuseumClient Api
+@inject AccountClient Accounts
+
+<PageTitle>@Title · Городской музей</PageTitle>
+<div class="office">
+    <OfficeNav />
+    <section class="workspace">
+        <h1>@Title</h1>
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+        @if (_notice is not null) { <p class="notice" role="status">@_notice</p> }
+        @if (_loading)
+        {
+            <p role="status">Загружаем данные…</p>
+        }
+        else if (!_staff)
+        {
+            <p>Раздел доступен сотрудникам музея. <a href="/login">Войти</a></p>
+        }
+        else if (IsExhibitions)
+        {
+            <form class="panel form" @onsubmit="SaveExhibitionAsync" @onsubmit:preventDefault>
+                <h2>@(_id.HasValue ? "Редактировать выставку" : "Добавить выставку")</h2>
+                <label>Название <input required maxlength="200" @bind="_name" /></label>
+                <label>Тема
+                    <select @bind="_theme">
+                        @foreach (var theme in Enum.GetValues<ExhibitionTheme>())
+                        {
+                            <option value="@theme">@ThemeLabel(theme)</option>
+                        }
+                    </select>
+                </label>
+                <label>Зал <input type="number" min="1" required @bind="_hall" /></label>
+                <label>Дата открытия <input type="date" required @bind="_start" /></label>
+                <label>Дата закрытия <input type="date" required @bind="_end" /></label>
+                <div class="actions">
+                    <button class="button" disabled="@_saving">Сохранить</button>
+                    @if (_id.HasValue) { <button type="button" @onclick="Reset">Отмена</button> }
+                </div>
+            </form>
+            @if (_exhibitions.Length == 0) { <p>Выставок пока нет.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Название</th><th>Зал</th><th>Даты</th><th>Действие</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in _exhibitions)
+                            {
+                                <tr><td><a href="@($"/exhibitions/{item.Id}")">@item.Name</a></td><td>@item.HallNumber</td>
+                                    <td>@item.StartDate.ToString("dd.MM.yyyy") — @item.EndDate.ToString("dd.MM.yyyy")</td>
+                                    <td><button type="button" @onclick="() => EditExhibition(item)">Изменить</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+        else if (Kind == "excursions")
+        {
+            <form class="panel form" @onsubmit="SaveExcursionAsync" @onsubmit:preventDefault>
+                <h2>@(_id.HasValue ? "Редактировать экскурсию" : "Добавить экскурсию")</h2>
+                <label>Дата и время <input type="datetime-local" required @bind="_date" /></label>
+                <label>Длительность, мин <input type="number" min="0" step="any" required @bind="_duration" /></label>
+                <fieldset class="exhibition-picker">
+                    <legend>Связанные выставки</legend>
+                    @if (_exhibitions.Length == 0) { <p><a href="/office/catalog/exhibitions">Сначала добавьте выставку</a>.</p> }
+                    @foreach (var item in _exhibitions)
+                    {
+                        <label class="checkbox-label">
+                            <input type="checkbox" checked="@_links.Contains(item.Id)" @onchange="args => Toggle(item.Id, args.Value)" />
+                            @item.Name
+                        </label>
+                    }
+                </fieldset>
+                <div class="actions">
+                    <button class="button" disabled="@(_saving || _exhibitions.Length == 0)">Сохранить</button>
+                    @if (_id.HasValue) { <button type="button" @onclick="Reset">Отмена</button> }
+                </div>
+            </form>
+            @if (_excursions.Length == 0) { <p>Экскурсий пока нет.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Дата и время</th><th>Выставки</th><th>Длительность</th><th>Действие</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in _excursions)
+                            {
+                                <tr><td>@item.Date.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td>@string.Join(", ", _exhibitions.Where(exhibition => item.ExhibitionIds.Contains(exhibition.Id)).Select(exhibition => exhibition.Name))</td>
+                                    <td>@item.Duration.TotalMinutes мин.</td>
+                                    <td><button type="button" @onclick="() => EditExcursion(item)">Изменить</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter] public string? Kind { get; set; }
+    private bool IsExhibitions => Kind == "exhibitions";
+    private string Title => IsExhibitions ? "Управление выставками" : "Управление экскурсиями";
+    private ExhibitionDto[] _exhibitions = [];
+    private ExcursionsDto[] _excursions = [];
+    private readonly HashSet<int> _links = [];
+    private bool _staff;
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+    private string? _notice;
+    private int? _id;
+    private string _name = "";
+    private ExhibitionTheme _theme;
+    private int _hall = 1;
+    private DateTime _start = DateTime.Today;
+    private DateTime _end = DateTime.Today;
+    private DateTime _date = DateTime.Today.AddHours(10);
+    private double _duration = 45;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _staff = false;
+        _error = _notice = null;
+        Reset();
+        try
+        {
+            _staff = (await Accounts.GetAsync())?.IsStaff == true;
+            if (_staff)
+                await LoadAsync();
+        }
+        catch (HttpRequestException) { _error = "Не удалось загрузить данные."; }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadAsync()
+    {
+        _exhibitions = await Api.ListAsync<ExhibitionDto>("exhibitions");
+        if (!IsExhibitions)
+            _excursions = (await Api.ListAsync<ExcursionsDto>("excursions")).OrderBy(item => item.Date).ToArray();
+    }
+
+    private void Reset()
+    {
+        _id = null;
+        _name = "";
+        _theme = ExhibitionTheme.History;
+        _hall = 1;
+        _start = _end = DateTime.Today;
+        _date = DateTime.Today.AddHours(10);
+        _duration = 45;
+        _links.Clear();
+    }
+
+    private static string ThemeLabel(ExhibitionTheme theme) => theme switch
+    {
+        ExhibitionTheme.History => "История",
+        ExhibitionTheme.Art => "Искусство",
+        ExhibitionTheme.Archaeology => "Археология",
+        ExhibitionTheme.Science => "Наука",
+        _ => theme.ToString()
+    };
+
+    private void EditExhibition(ExhibitionDto item)
+    {
+        _id = item.Id;
+        _name = item.Name;
+        _hall = item.HallNumber;
+        _theme = item.Theme;
+        _start = item.StartDate;
+        _end = item.EndDate;
+    }
+
+    private void EditExcursion(ExcursionsDto item)
+    {
+        _id = item.Id;
+        _date = item.Date;
+        _duration = item.Duration.TotalMinutes;
+        _links.Clear();
+        _links.UnionWith(item.ExhibitionIds);
+    }
+
+    private void Toggle(int id, object? value)
+    {
+        if (value is true)
+            _links.Add(id);
+        else
+            _links.Remove(id);
+    }
+
+    private async Task SaveExhibitionAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name) || _end < _start || _hall < 1)
+        {
+            _error = "Проверьте название, зал и даты выставки.";
+            return;
+        }
+        await SaveAsync("exhibitions", new ExhibitionCreateUpdateDto(_name.Trim(), _theme, _hall, _start, _end));
+    }
+
+    private async Task SaveExcursionAsync()
+    {
+        if (_links.Count == 0 || _duration <= 0 || !double.IsFinite(_duration) || _duration >= TimeSpan.MaxValue.TotalMinutes)
+        {
+            _error = "Выберите хотя бы одну выставку и задайте длительность.";
+            return;
+        }
+        await SaveAsync("excursions", new ExcursionCreateUpdateDto(_date, TimeSpan.FromMinutes(_duration), _links.ToArray()));
+    }
+
+    private async Task SaveAsync<T>(string resource, T value)
+    {
+        if (_saving) return;
+        _saving = true;
+        _error = _notice = null;
+        try
+        {
+            await Api.SaveAsync(resource, _id, value);
+            Reset();
+            _notice = "Запись сохранена.";
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _error = _notice is null ? "Не удалось сохранить запись." : "Обновите страницу, чтобы увидеть запись в списке.";
+        }
+        finally { _saving = false; }
+    }
+}
