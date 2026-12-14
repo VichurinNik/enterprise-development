@@ -48,21 +48,40 @@
             @if (_visitors.Length == 0) { <p>Посетителей пока нет.</p> }
             else
             {
-                <div class="table-wrap">
-                    <table>
-                        <thead><tr><th>ФИО</th><th>Телефон</th><th>Дата рождения</th><th>Действие</th></tr></thead>
-                        <tbody>
-                            @foreach (var visitor in _visitors)
-                            {
-                                <tr><td>@visitor.FullName</td><td>@visitor.Phone</td><td>@visitor.BirthDate.ToString("dd.MM.yyyy")</td><td><button type="button" @onclick="() => EditVisitor(visitor)">Изменить</button></td></tr>
-                            }
-                        </tbody>
-                    </table>
+                var matchingVisitors = FindVisitors(_visitorSearch);
+                <div class="section-head">
+                    <label>Поиск посетителя
+                        <input type="search" placeholder="ФИО или телефон" @bind="_visitorSearch" @bind:event="oninput" />
+                    </label>
                 </div>
+                @if (matchingVisitors.Length == 0)
+                {
+                    <p role="status">Посетители не найдены.</p>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ФИО</th><th>Телефон</th><th>Дата рождения</th><th>Действие</th></tr></thead>
+                            <tbody>
+                                @foreach (var visitor in matchingVisitors)
+                                {
+                                    <tr><td>@visitor.FullName</td><td>@visitor.Phone</td><td>@visitor.BirthDate.ToString("dd.MM.yyyy")</td><td><button type="button" @onclick="() => EditVisitor(visitor)">Изменить</button></td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
             }
         }
         else if (Section == "tickets")
         {
+            var matchingVisitors = FindVisitors(_ticketVisitorSearch);
+            var selectedVisitor = _visitors.FirstOrDefault(visitor => visitor.Id == _ticketVisitorId);
+            var visitorOptions = selectedVisitor is not null && !matchingVisitors.Contains(selectedVisitor)
+                ? matchingVisitors.Append(selectedVisitor)
+                : matchingVisitors;
+
             <h1>Билеты</h1>
             <form class="panel form" @onsubmit="SaveTicketAsync" @onsubmit:preventDefault>
                 <h2>@(_ticketId.HasValue ? "Редактировать билет" : "Оформить билет")</h2>
@@ -75,15 +94,22 @@
                         }
                     </select>
                 </label>
+                <label>Поиск посетителя
+                    <input type="search" placeholder="ФИО или телефон" @bind="_ticketVisitorSearch" @bind:event="oninput" />
+                </label>
                 <label>Посетитель
                     <select required @bind="_ticketVisitorId">
                         <option value="">Выберите посетителя</option>
-                        @foreach (var visitor in _visitors)
+                        @foreach (var visitor in visitorOptions)
                         {
-                            <option value="@visitor.Id">@visitor.FullName</option>
+                            <option @key="visitor.Id" value="@visitor.Id">@visitor.FullName · @visitor.Phone</option>
                         }
                     </select>
                 </label>
+                @if (_visitors.Length > 0 && matchingVisitors.Length == 0)
+                {
+                    <p role="status">Посетители не найдены.</p>
+                }
                 <label>Тип билета
                     <select @bind="_ticketType">
                         @foreach (var type in Enum.GetValues<TicketType>())
@@ -163,6 +189,8 @@
     private ExhibitionDto[] _exhibitions = [];
     private ExcursionsDto[] _excursions = [];
     private VisitorDto[] _visitors = [];
+    private string _visitorSearch = "";
+    private string _ticketVisitorSearch = "";
     private TicketDto[] _tickets = [];
     private bool _loading = true;
     private bool _staff;
@@ -244,11 +272,28 @@
         _birthDate = null;
     }
 
+    private VisitorDto[] FindVisitors(string query)
+    {
+        var search = query.Trim();
+        if (search.Length == 0)
+            return _visitors;
+
+        var digits = new string(search.Where(char.IsDigit).ToArray());
+        var searchByPhone = digits.Length > 0 && search.All(character =>
+            char.IsDigit(character) || char.IsWhiteSpace(character) || "+()-.".Contains(character));
+
+        return _visitors.Where(visitor =>
+            visitor.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (searchByPhone && new string(visitor.Phone.Where(char.IsDigit).ToArray()).Contains(digits)))
+            .ToArray();
+    }
+
     private void EditTicket(TicketDto ticket)
     {
         _ticketId = ticket.Id;
         _excursionId = ticket.ExcursionId;
         _ticketVisitorId = ticket.VisitorId;
+        _ticketVisitorSearch = "";
         _ticketType = ticket.TicketType;
         _price = ticket.Price;
     }
@@ -256,6 +301,7 @@
     private void ResetTicket()
     {
         _ticketId = _ticketVisitorId = null;
+        _ticketVisitorSearch = "";
         _excursionId = Excursion;
         _ticketType = TicketType.Adult;
         _price = 0;

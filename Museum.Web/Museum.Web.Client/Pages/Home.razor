@@ -1,4 +1,6 @@
 @page "/"
+@using Museum.Contracts.Exhibitions
+@using Museum.Shared.Enums
 @inject MuseumClient Api
 
 <PageTitle>Афиша · Городской музей</PageTitle>
@@ -9,13 +11,24 @@
 <section>
     <div class="section-head">
         <h2>Выставки</h2>
+        <label>Название
+            <input type="search" placeholder="Поиск выставки" @bind="_search" @bind:event="oninput" />
+        </label>
         <label>Тема
             <select @bind="_theme">
                 <option value="">Все темы</option>
-                @foreach (var theme in _exhibitions.Select(item => item.Theme.ToString()).Distinct().Order())
+                @foreach (var theme in _exhibitions.Select(item => item.Theme).Distinct().OrderBy(ExhibitionThemeText.GetLabel))
                 {
-                    <option value="@theme">@theme</option>
+                    <option value="@theme">@ExhibitionThemeText.GetLabel(theme)</option>
                 }
+            </select>
+        </label>
+        <label>Период
+            <select @bind="_period">
+                <option value="@ExhibitionPeriod.All">Все выставки</option>
+                <option value="@ExhibitionPeriod.Current">Сейчас</option>
+                <option value="@ExhibitionPeriod.Upcoming">Скоро</option>
+                <option value="@ExhibitionPeriod.Archived">Архив</option>
             </select>
         </label>
     </div>
@@ -33,11 +46,16 @@
     }
     else
     {
+        var matches = GetFilteredExhibitions();
+        if (matches.Length == 0)
+        {
+            <p role="status">По этим фильтрам выставок нет.</p>
+        }
         <div class="cards">
-            @foreach (var exhibition in _exhibitions.Where(item => _theme == "" || item.Theme.ToString() == _theme))
+            @foreach (var exhibition in matches)
             {
                 <article class="card">
-                    <div class="card-meta"><span>@exhibition.Theme</span><span>Зал @exhibition.HallNumber</span></div>
+                    <div class="card-meta"><span>@ExhibitionThemeText.GetLabel(exhibition.Theme)</span><span>Зал @exhibition.HallNumber</span></div>
                     <h3><a href="@($"/exhibitions/{exhibition.Id}")">@exhibition.Name</a></h3>
                     <p>@exhibition.StartDate.ToString("dd.MM.yyyy") — @exhibition.EndDate.ToString("dd.MM.yyyy")</p>
                     <a class="detail-link" href="@($"/exhibitions/{exhibition.Id}")">Подробнее →</a>
@@ -48,14 +66,34 @@
 </section>
 
 @code {
-    private Museum.Contracts.Exhibitions.ExhibitionDto[] _exhibitions = [];
+    private ExhibitionDto[] _exhibitions = [];
     private bool _loading = true;
     private string? _error;
-    private string _theme = "";
+    private ExhibitionTheme? _theme;
+    private string _search = "";
+    private ExhibitionPeriod _period = ExhibitionPeriod.All;
+
+    private enum ExhibitionPeriod { All, Current, Upcoming, Archived }
+
+    private ExhibitionDto[] GetFilteredExhibitions()
+    {
+        var today = DateTime.Today;
+        var search = _search.Trim();
+        return _exhibitions.Where(item =>
+            (_theme is null || item.Theme == _theme)
+            && item.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+            && (_period switch
+            {
+                ExhibitionPeriod.Current => item.StartDate.Date <= today && item.EndDate.Date >= today,
+                ExhibitionPeriod.Upcoming => item.StartDate.Date > today,
+                ExhibitionPeriod.Archived => item.EndDate.Date < today,
+                _ => true
+            })).ToArray();
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        try { _exhibitions = await Api.ListAsync<Museum.Contracts.Exhibitions.ExhibitionDto>("exhibitions"); }
+        try { _exhibitions = await Api.ListAsync<ExhibitionDto>("exhibitions"); }
         catch (HttpRequestException) { _error = "Не удалось загрузить выставки. Обновите страницу."; }
         finally { _loading = false; }
     }
