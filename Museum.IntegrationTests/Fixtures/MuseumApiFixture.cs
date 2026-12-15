@@ -34,9 +34,9 @@ public sealed class MuseumApiFixture
         }
         else
         {
-            var api = builder.CreateResourceBuilder<ProjectResource>("api");
             var museum = builder.CreateResourceBuilder<MySqlDatabaseResource>("museum");
-            builder.AddProject("api-second", api.Resource.GetProjectMetadata().ProjectPath, launchProfileName: "http")
+            builder.AddProject<Projects.Museum_Api>("api-second", launchProfileName: "http")
+                .WithEnvironment("MuseumAccess__Required", "false")
                 .WithReference(museum)
                 .WaitFor(museum)
                 .WithHttpHealthCheck("/health")
